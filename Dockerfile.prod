@@ -1,0 +1,23 @@
+# Stage 1: Build React
+FROM node:20-alpine AS frontend
+WORKDIR /client
+COPY client/package.json ./
+RUN npm install
+COPY client/ .
+RUN npm run build
+
+# Stage 2: Build Go
+FROM golang:1.22-alpine AS backend
+WORKDIR /app
+COPY server/ .
+RUN go mod tidy && CGO_ENABLED=0 GOOS=linux go build -o server .
+
+# Stage 3: Final image
+FROM alpine:3.19
+RUN apk add --no-cache ca-certificates
+WORKDIR /app
+COPY --from=backend /app/server .
+COPY --from=backend /app/migrations ./migrations
+COPY --from=frontend /client/dist ./client/dist
+EXPOSE 8080
+CMD ["./server"]
